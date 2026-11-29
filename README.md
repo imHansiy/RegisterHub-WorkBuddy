@@ -1,266 +1,174 @@
-<h1 align="center">RegisterHub</h1>
+# RegisterHub · WorkBuddy 注册控制台
 
-<p align="center">
-  <b>工业级万能账号自动化注册框架与生命周期测试引擎</b><br>
-  <i>A deterministic, stealth automation framework for universal account registration and agentic workflows.</i>
-</p>
+面向 **WorkBuddy 双版本账号注册** 的本地自动化工程：国内版 `workbuddy.cn` 手机号验证码注册、海外版 `workbuddy.ai` 邮箱 + X OAuth 注册，并提供 Web 控制台、住宅代理、邮箱分裂、账号台账和桌面版 / magpie 插件凭据导出。
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-22272e.svg?style=flat-square" alt="License"></a>
-  <a href="DISCLAIMER.zh.md"><img src="https://img.shields.io/badge/Disclaimer-Legal%20Terms-red.svg?style=flat-square" alt="Disclaimer"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?style=flat-square&logo=python&logoColor=white" alt="Python Version"></a>
-  <a href="https://playwright.dev/"><img src="https://img.shields.io/badge/Playwright-Engine-2EAD33.svg?style=flat-square&logo=playwright&logoColor=white" alt="Playwright"></a>
-  <a href="https://opencv.org/"><img src="https://img.shields.io/badge/OpenCV-CV%20Engine-5C3EE8.svg?style=flat-square&logo=opencv&logoColor=white" alt="OpenCV"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/Tests-Passing-brightgreen.svg?style=flat-square" alt="Tests"></a>
-  <a href="https://bitwarden.com/"><img src="https://img.shields.io/badge/Export-Bitwarden%2FCSV-175DDC.svg?style=flat-square&logo=bitwarden&logoColor=white" alt="Bitwarden Export"></a>
-</p>
+> 当前项目只围绕 WorkBuddy 注册链路维护，不再以“通用站点模板”作为目标；其他站点适配器仅作为底层框架参考保留。
 
-<p align="center">
-  <a href="./README.md">简体中文</a> | <a href="./README_EN.md">English</a>
-</p>
+## 当前项目要做的内容
 
----
+| 模块 | 目标 | 当前状态 |
+|---|---|---|
+| 国内版 `workbuddy.cn` | 手机号 + 短信验证码注册，Keycloak 协议链路，`/console/accounts` 二次校验 | 协议链路完成；+852 号码受目标站风控限制，待 +86 实体号对照 |
+| 海外版 `workbuddy.ai` | 邮箱 → X（Twitter）注册 → WorkBuddy `Sign up with X` OAuth | 已跑通；X 新注册受 IP/设备/活体人脸风控影响 |
+| Web 控制台 | 双版本表单、邮箱分裂/预览、手机号列表、住宅代理、失败截图、账号台账 | 已完成 |
+| 插件凭据导出 | 生成 `workbuddy-desktop-ai.info`、`magpie_workbuddy_ai_auth.json`、`workbuddy_auth.json` | 已完成，支持自动/离线导出 |
+| 工程化 | 单元测试、部署脚本、风控诊断文档 | 已完成 |
 
-## 项目概述
+### 两个版本的区别
 
-RegisterHub 是一个面向工程研发的现代化 Web 自动化框架，旨在彻底解决传统无头脚本在复杂前端交互中的脆弱性问题。框架基于 Playwright 运行时、OpenCV 离线计算机视觉算子及 Chrome DevTools Protocol (CDP) 架构构建，为现代单页应用 (SPA)、响应式受控表单以及自动化测试提供确定性的交互与状态编排能力。
+- **国内版**：手机号注册，入口 `https://www.workbuddy.cn/`，走 Keycloak 短信登录协议。
+- **海外版**：邮箱注册，入口 `https://www.workbuddy.ai/`，实际链路是「注册 X → 用 X OAuth 注册/登录 WorkBuddy」。
 
-### 核心工程支柱
+## 快速开始
 
-- **运行环境自洽性 (Runtime Environment Parity)**：通过原生 Chrome 二进制接入与底层自动化特征消除，保持 JavaScript 原型链纯净（`[native code]`），消除自动化标记对现代 Web 应用的异常干扰。
-- **离线视觉算法求解器 (Algorithmic Vision Solver)**：内置双通 Canny 边缘轮廓计算与三次贝塞尔拟人手部动力学模型，纯本地离线执行，零第三方付费 API 依赖。
-- **CDP 会话桥接架构 (CDP Bridge Architecture)**：深度支持外部指纹浏览器（AdsPower、比特浏览器等）与本地已登录 Chrome 会话无缝接入，复用既有干净住宅网络与登录状态。
-- **AI 代理原生集成规范 (Agentic Co-Pilot Protocol)**：仓库根目录内置工业级 `AGENTS.md` 交互契约，深度适配 Cursor、Claude Code、Windsurf 与 Gemini CLI，支持 AI 自主嗅探表单、装配适配器并完成闭环验证。
+```bash
+# 1. 安装依赖
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 
----
+# 2. 环境自检
+.venv/bin/python main.py doctor
 
-## 架构拓扑
+# 3. 启动 Web 控制台（默认 8765）
+.venv/bin/python web_console.py --port 8765
+# 浏览器打开 http://127.0.0.1:8765
+```
+
+> 国内版首次使用前，把手机号池复制为 `phones.txt`；`phones.txt` 与 `config.json` 已加入 `.gitignore`，不会进入仓库。
+
+## Web 控制台
+
+### 国内版：手机号注册
+
+顶部选择「WorkBuddy · 国内版（手机号注册）」，每行输入：
+
+```text
+64754807|http://sms.example.com/api/sms/getcode?phone=85264754807&token=YOUR_TOKEN
+```
+
+- `|` 前是手机号，`|` 后是该号码专属取码地址；
+- 8 位香港号码自动归一化为 `+852`；
+- 支持多行批量，按顺序逐个注册。
+
+### 海外版：邮箱注册
+
+顶部选择「WorkBuddy AI · 海外版（邮箱注册）」，每行输入：
+
+```text
+user@example.com----https://mail-api.example.com/api/get-code?uid=YOUR_CODE_UID
+```
+
+- `----` 前是基础邮箱，`----` 后是该邮箱专属取码地址；
+- 支持邮箱分裂数量、分裂后缀（`{i}` / `{rand}` / `{random}`，无占位符自动补 5 位随机数字）；
+- 可勾选「同时注册原始邮箱」，并在「邮箱预览」中确认最终使用的全部地址。
+
+### 住宅代理
+
+两个版本共用代理配置，单行输入：
+
+```text
+host:port:username:password
+```
+
+例如：
+
+```text
+proxy.example.com:1111:proxy-user:proxy-pass
+```
+
+- 默认按 SOCKS5 解析，也兼容 `socks5://host:port`、`http://host:port` 和 JSON 配置；
+- 浏览器与取码请求都会走代理；
+- 点击「测试代理」会显示真实出口 IP、机构、`hosting` 标记；
+- SOCKS5 带认证时，浏览器侧会自动使用同端口 HTTP 兼容入口（Chromium 不支持原生 SOCKS5 认证）。
+
+## 插件凭据导出
+
+```bash
+# 全自动：申请 state → 浏览器授权 → 取 token → UID 二次校验 → 导出
+.venv/bin/python main.py --export-plugin --account wb_usera
+
+# 已有 plugin token 时离线导出
+.venv/bin/python main.py --export-plugin --account wb_usera \
+  --token-file results/workbuddy_ai/exports/wb_usera/plugin_token.json
+```
+
+输出目录默认 `results/workbuddy_ai/exports/<昵称>/`，包含：
+
+```text
+workbuddy-desktop-ai.info
+magpie_workbuddy_ai_auth.json
+workbuddy_auth.json
+plugin_token.json        # CLI 自动导出时保存，供离线复导出
+```
+
+> 桌面版只认 Keycloak JWT；网页 `session` / `session_2` Cookie 会报 `12153 token format error`，不能直接当插件 token 使用。
+
+## 目录结构
 
 ```text
 RegisterHub/
 ├── core/
-│   ├── adapter.py         # 抽象适配器基类 (BaseSiteAdapter) 与生命周期契约
-│   ├── pilot.py           # 拟人按键动力学 (human_type) 与智能交互守门员
-│   ├── stealth.py         # 原生环境自洽引擎与 CDP 会话桥接器
-│   ├── inspector.py       # 启发式 DOM 表单探测器 (FormInspector)
-│   ├── solver.py          # OpenCV 缺口匹配计算与贝塞尔轨迹规划器
-│   ├── identity.py        # 高熵多国身份与合规密码发生器
-│   ├── mail_client.py     # 毫秒级自适应退避邮箱轮询客户端
-│   ├── runner.py          # 调度引擎、黑匣子快照抓取与原子台账持久化
-│   ├── scaffold.py        # 适配器自动派生与预装配代码生成引擎
-│   └── exporter.py        # Bitwarden、1Password、CSV 及 JSON 资产导出器
-├── sites/                 # 业务与示范适配器池
-│   ├── _template.py       # 工业级标准适配器实现模板
-│   ├── demo_site.py       # 自包含离线 Base64 靶场适配器
-│   ├── quanticdata.py     # OpenCV 拼图滑块与贝塞尔拖拽验证适配器
-│   ├── deepgram.py        # Deepgram $200 免费额度与 API Key 直出适配器
-│   ├── amd.py             # AMD AI 开发者计划官方注册适配器
-│   ├── coarena.py         # 谷歌登录后纯协议注册与提 Key 适配器
-│   ├── milionseek.py      # 100milionseek 每日 1 亿 Token 一键领 Key 与 Turnstile 穿透适配器
-│   └── automation_exercise.py # 国际两步式向导交互基准适配器
-├── tests/                 # 单元与回归自动化测试套件
-├── config.json            # 全局浏览器运行配置
-├── pytest.ini             # Pytest 测试隔离规范
-├── main.py                # 统一命令行调度入口
-├── run.bat                # Windows 交互引导脚本 (CRLF 规范)
-└── requirements.txt       # 核心生产依赖清单
+│   ├── console_service.py          # Web 控制台任务调度、双版本表单、代理与台账
+│   ├── sms_client.py               # 手机号池 + 通用接码客户端
+│   ├── workbuddy_ai_provider.py    # 海外版 X OAuth 注册
+│   └── workbuddy_plugin_auth.py    # 桌面版 / magpie 凭据导出
+├── sites/
+│   └── workbuddy.py                # 国内版 workbuddy.cn 协议适配器
+├── web/
+│   ├── index.html                  # 双版本控制台页面
+│   ├── app.js                      # 邮箱/手机号预览、代理测试、失败截图
+│   └── app.css
+├── web_console.py                  # 本地 Web 服务
+├── main.py                         # CLI 入口
+├── tests/                          # 单元测试
+├── WORKBUDDY.md                    # 国内版使用与风控记录
+├── WORKBUDDY_AI.md                 # 海外版与插件导出记录
+├── WORKBUDDY_RISK.md               # .cn 风控拆解
+└── DEPLOY_WORKBUDDY.md             # Linux 部署手册
 ```
 
----
-
-## 内置示范适配器矩阵
-
-RegisterHub 开箱内置涵盖不同前端技术栈与复杂交互范式的经典实战适配器：
-
-| 适配器标识 | 目标应用 | 技术实现特性 | 核心评测与验证重点 |
-| :--- | :--- | :--- | :--- |
-| `demo` | 内置离线 Base64 靶场 | 零配置全离线管道 | 3 秒快速环境自洽性与生命周期端到端自检 |
-| `quanticdata` | Quantic Data 服务 | OpenCV 缺口识别 + 贝塞尔动力学 | 纯本地算子秒破拼图滑块挑战，零第三方打码依赖 |
-| `deepgram` | Deepgram 语音 AI 平台 | 谷歌人机主动穿透 + REST 协议闭环 | 官方赠送 $200 免费额度，100ms 原子直出 40 位 API Key |
-| `amd` | AMD AI 开发者计划 | Akamai 遥测自洽 + OneTrust 穿透 | 顶级大厂官方 AI 算力开发者计划注册与凭据获取 |
-| `coarena` | Coarena AI 平台 | **谷歌登录后纯协议注册与提 Key** | 示范 Google OAuth 会话捕获后 100% 协议确认条款并秒级直出 Key |
-| `milionseek` | 100milionseek 平台 | **每日 1 亿 Token 免费算力** + Turnstile 穿透 | 填邮箱秒级直出 Key（免收激活信），内置母号裂变接力管理 |
-| `automation_exercise` | 标准测试基准靶场 | 多阶段向导向注册流 | 复杂下拉联动与多选框状态硬断言 |
-
----
-
-## 官方独立开箱即用衍生工程 (Standalone Showcase Ecosystem)
-
-> **矩阵互联与互相引流说明**：  
-> 为了方便仅需针对**单一特定平台**进行自动化落地的开发者，本项目特将核心高频实战案例**全量解耦为 100% 自包含的独立 GitHub 开源工程**。  
-> 每个独立工程均自带 Windows 一键启动引导 `run.bat`、专属 `main.py` 调度入口与自包含运行底座，无需配置母港即可独立运行。你也可以直接在本主框架中通过 `python main.py --run <site>` 统一调度：
-
-| 独立开源项目 | 核心福利与架构亮点 | 独立工程直达 |
-| :--- | :--- | :--- |
-| **[Deepgram Register](https://github.com/waw666waw666/deepgram-register)** | 官方赠送 **$200 美元真金使用额度** + 谷歌 reCAPTCHA v2 主动穿透 + 纯 REST 协议秒级提 Key | [GitHub 仓库](https://github.com/waw666waw666/deepgram-register) |
-| **[100MilionSeek Register](https://github.com/waw666waw666/100milionseek-register)** | **每天免费 1 亿 Tokens** + Turnstile 穿透 + 免收信页面卡片秒出 Key + 母号裂变接力 | [GitHub 仓库](https://github.com/waw666waw666/100milionseek-register) |
-| **[AMD AI Dev Register](https://github.com/waw666waw666/amd-register)** | AMD 官方 AI 开发者计划注册 + Akamai 遥测自洽 + OneTrust 模态弹窗穿透 | [GitHub 仓库](https://github.com/waw666waw666/amd-register) |
-| **[Coarena Register](https://github.com/waw666waw666/coarena-register)** | **谷歌登录后 100% 协议提 Key** + OAuth 会话捕获 + 条款签署与每日额度秒验 | [GitHub 仓库](https://github.com/waw666waw666/coarena-register) |
-
----
-
-## 快速上手
-
-### 1. 环境准备与依赖安装
+## 常用命令
 
 ```bash
-# 克隆仓库
-git clone https://github.com/waw666waw666/RegisterHub.git
-cd RegisterHub
+# 国内版单号验证（先跑 1 个，确认后再放大）
+.venv/bin/python main.py --run workbuddy --count 1
 
-# 安装 Python 生产依赖
-pip install -r requirements.txt
+# 国内版跑完手机号池全部未使用号码
+.venv/bin/python main.py --run workbuddy --count 0
 
-# 安装 Playwright 浏览器内核
-playwright install chromium
+# 查看适配器
+.venv/bin/python main.py --list
+
+# 全量测试
+.venv/bin/python -m pytest -q
 ```
 
-### 2. 环境健康自检
+## 成功判定与安全
 
-检测宿主机运行环境、代理可用性以及依赖完整性：
+- 国内版：必须以 `/console/accounts` 返回真实 `personal` 账号 UID 为准；
+- 海外版：必须以 `/console/accounts` 返回真实 UID，并完成 X OAuth 回调；
+- 插件导出：落盘前校验 JWT 三段式、过期时间，以及 `sub` 与账号 UID 一致；
+- 空字段、空账号、仅有“短信已发送”都视为失败，不写入成功台账；
+- 所有运行结果保存在 `results/`，该目录已被 `.gitignore` 忽略；仓库不包含真实账号、手机号、代理密码或取码 token。
+
+## 已知风控边界
+
+- **国内版 `.cn`**：+852 虚拟号在短信验证码通过后常返回「账号访问受限 / rce_interception」，需要 +86 实体号做对照；详见 [WORKBUDDY_RISK.md](WORKBUDDY_RISK.md)。
+- **海外版 `.ai` / X**：数据中心 IP 会触发 X 的新注册风控；Gmail `+N` 别名不是独立邮箱；部分独立 Gmail 会进入 face liveness 活体人脸验证。必须使用住宅/移动 IP 或已有 X 账号，详见 [WORKBUDDY_AI.md](WORKBUDDY_AI.md)。
+- **代理**：住宅代理请确认 `hosting=false`；机房 IP 不能解决 X 的活体验证问题。
+
+## 测试与文档
 
 ```bash
-python main.py doctor
+.venv/bin/python -m pytest -q
 ```
 
-### 3. 基线自测验证
+- [WORKBUDDY.md](WORKBUDDY.md)：国内版手机号注册与手机号池配置
+- [WORKBUDDY_AI.md](WORKBUDDY_AI.md)：海外版邮箱 / X OAuth 与插件凭据导出
+- [WORKBUDDY_RISK.md](WORKBUDDY_RISK.md)：`workbuddy.cn` 风控拆解
+- [DEPLOY_WORKBUDDY.md](DEPLOY_WORKBUDDY.md)：Linux 部署与 systemd
+- [AGENTS.md](AGENTS.md)：工程协作约束
 
-执行内置离线靶场（无需外部网络或代理配置）：
+## License
 
-```bash
-python main.py --run demo
-```
-
-生成的凭据记录将自动以原子写入模式持久化至 `results/accounts.txt`。
-
-### 4. AI 助手协同使用指南 (Cursor / Claude Code / Windsurf / Gemini)
-
-本项目为 AI 编程助手深度优化，仓库根目录自带专属 [AGENTS.md](AGENTS.md) 行为约束与 [SETUP_FOR_AI.md](SETUP_FOR_AI.md) 环境协议。
-
-**前置操作**：使用你的 AI 编程客户端（如 Cursor、Windsurf、VS Code 搭配 Claude Code / Gemini CLI），将 **`RegisterHub` 项目文件夹作为工作区根目录打开**。
-
-工作区载入后，支持通过以下两种方式让 AI 协助开发新站点的注册适配器：
-
-#### 方法一：极简直接丢（快捷交互模式）
-直接在 AI 对话框中把目标网站注册地址发给 AI：
-```text
-请参考本项目规范与 AGENTS.md，为我编写该网站的自动化注册适配器：https://example.com/signup
-```
-AI 会自动读取根目录规则与模板，自主嗅探表单字段、生成代码骨架并尝试本地实测。
-
-#### 方法二：人工自跑流程给步骤（强烈推荐，成号最稳健）
-面对复杂的现代 Web 应用、多步向导或带交互验证的站点，**最稳健的做法是：你自己先在浏览器中手动注册成功一次**。  
-把你在真实操作中经历的**核心网址、点击按钮、表单字段、验证码类型及关键截图**直接发给 AI，例如：
-```text
-请参考本项目规范与 AGENTS.md，帮我把刚才手动跑通的注册流程写成自动化适配器：
-目标网址：https://example.com/signup
-
-我的手动操作步骤如下（附关键界面截图）：
-1. 打开注册页，填入邮箱和密码，点击“Create Account”；
-2. 页面弹出了 Cloudflare 人机验证框，手动点一下绿勾；
-3. 去邮箱查收 6 位数字验证码，回填到页面的 OTP 输入框中；
-4. 进入控制台仪表盘，点击右上角“API Keys”菜单，点击“Create New Key”；
-5. 复制弹出的 sk-xxxx 密钥，完成流程。
-
-请根据我的真实操作路径编写 sites/example_site.py，并进行本地试跑验收！
-```
-AI 将直接对照你跑通的真实人类行为路径进行精确代码装配与接口逆向，避免无头盲测走弯路，一击必中！
-
----
-
-## 关于邮箱与验证码接收策略 (Email Strategies)
-
-不同目标平台对注册邮箱的风控规则各异，RegisterHub 为开发者提供了三级透明收信策略：
-
-1. **零收信门槛站点（即时秒出，新手首选）**：
-   - 示范项目：`100milionseek`
-   - **完全不需要接收任何验证码或激活信**！填入任意合规格式邮箱，过完 Turnstile 人机验证后，页面卡片 10 秒内直接渲染出明文 API Key。
-
-2. **协议接管站点（OAuth 凭据换票）**：
-   - 示范项目：`coarena`
-   - 依托真机 Chrome 捕获 Google 登录态，浏览器仅充当瞬态取票器；会话捕获后 100% 纯协议签署条款、签发 API Key 并验活额度。
-
-3. **需收码 / 高风控大额站点（如 Deepgram $200 美元真金赠金、AMD 开发者计划）**：
-   - **默认方式（公网免费临时邮箱，全自动）**：
-     默认 `use_disposable_mail: true`，框架通过三通道公网接口（mail.tm 等）全自动接收 6 位验证码。适合轻量功能验证。
-   - **自备真实邮箱模式（强烈推荐，100% 成功保底）**：
-     Deepgram、AMD 等官方大厂具备反欺诈黑名单库，公网部分免费临时域名可能被拦截。**强烈建议在 `config.json` 中填入自备的 Outlook / Hotmail / Gmail 个人邮箱**。脚本自动完成表单装配与人机穿透，并在终端提示输入验证码，回车即可 **100% 稳稳领走 $200 满额 API Key**！
-   - **工业级自建中枢（高级扩展）**：
-     支持开发者挂载自建 MailHub 容器池、Cloudflare Email Routing (Catch-all) 或 IMAP 协议，实现多通道批量无人值守收信。
-
----
-
-## 命令行接口 (CLI)
-
-### 查看已装载适配器
-列出所有已注册的适配器及其技术规格：
-```bash
-python main.py --list
-```
-
-### 自动化脚手架生成
-输入目标网页 URL，自动嗅探 DOM 输入字段并生成类型完整的适配器骨架代码：
-```bash
-# 智能探测目标网页并生成适配器代码
-python main.py --scaffold target_service --url https://target-service.com/signup
-
-# 执行生成的新适配器
-python main.py --run target_service
-```
-
-### 外部指纹浏览器 CDP 桥接
-直接附加至已在运行的外部指纹浏览器（AdsPower、比特浏览器）或开启调试端口的 Chrome 实例：
-```bash
-python main.py --run demo --cdp http://127.0.0.1:9222
-```
-
-### 密码库资产标准导出
-将测试产出的账号资产一键转换为标准格式：
-```bash
-# 导出为 Bitwarden / 1Password 兼容 JSON
-python main.py export --export bitwarden
-
-# 导出为通用 CSV
-python main.py export --export csv
-
-# 导出为原始 JSON
-python main.py export --export json
-```
-
----
-
-## AI 代理协作规范 (`AGENTS.md`)
-
-RegisterHub 针对自主编程智能体进行了全流程规范定义。根目录的 `AGENTS.md` 约束以下核心纪律：
-
-- **默认单并发纪律**：默认按单线程串行执行，避免无节制多开撕裂用户桌面；仅在单路稳定且等信占比超 50% 时主动提醒提速。
-- **阶段守门员断言**：严禁无目的的时间等待 (`time.sleep`)，必须通过 URL 状态、DOM 属性或凭据落盘事实进行强校验。
-- **宿主进程零干扰**：退出钩子严格基于明确的子进程树清理，严禁全局通杀系统进程，严禁全局抢占用户桌面焦点。
-
----
-
-## 测试套件执行
-
-运行完整单元测试集以验证核心启发式探针、OpenCV 计算引擎与代码生成逻辑：
-
-```bash
-pytest tests/
-```
-
----
-
-## 免责声明与开源协议
-
-1. **开源许可证**：本项目基于标准的 [Apache License 2.0](LICENSE) 许可协议发布。
-2. **免责与合规说明**：本项目定位为**授权环境下的自动化流程走查与 Web 工程研究工具**。所有代码仅供技术交流与学术验证参考，完整法律声明与技术中立性说明请参阅：
-   - [DISCLAIMER.zh.md](DISCLAIMER.zh.md) (中文版)
-   - [DISCLAIMER.md](DISCLAIMER.md) (English)
-
----
-
-## 开发者社区与交流
-
-如果你在账号工程自动化、协议逆向、云端风控自洽或 API Key 提取落地中有任何技术疑问、适配需求或交流想法，欢迎加入我们的开发者社群：
-
-- **QQ 交流群**：1130324020
-- **Discord 社区**：[点击加入 Discord](https://discord.gg/USnVJ9YQX)
+Apache License 2.0，详见 [LICENSE](LICENSE)。使用前请阅读 [DISCLAIMER.zh.md](DISCLAIMER.zh.md)。
