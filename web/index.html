@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RegisterHub · WorkBuddy 控制台</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">RH</div>
+      <div>
+        <div class="brand-name">RegisterHub <span>/ WorkBuddy</span></div>
+        <div class="brand-sub">批量注册控制台 · Local Console</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="connection"><span class="dot"></span><span id="connectionText">本地引擎已连接</span></div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="panel form-panel">
+      <div class="panel-head">
+        <div>
+          <div class="eyebrow">NEW BATCH</div>
+          <h1>新建注册任务</h1>
+        </div>
+        <div class="panel-badge">WEB</div>
+      </div>
+
+      <form id="jobForm" autocomplete="off">
+        <label class="field">
+          <span class="field-label">注册版本</span>
+          <select id="provider">
+            <option value="workbuddy_ai">WorkBuddy AI · 海外版（邮箱注册）</option>
+            <option value="workbuddy">WorkBuddy · 国内版（手机号注册）</option>
+          </select>
+        </label>
+
+        <div id="emailMode">
+          <label class="field">
+            <span class="field-label">邮箱列表 <em>每行：邮箱----取码地址</em></span>
+            <textarea id="emailInput" rows="4" placeholder="user@example.com----https://mail-api.example.com/api/get-code?uid=YOUR_CODE_UID&#10;another@example.com----https://mail-api.example.com/api/get-code?uid=..."></textarea>
+            <span class="field-hint">一行一个基础邮箱；`----` 后面是该邮箱专属取码地址，生成的别名共用它。</span>
+          </label>
+
+          <div class="field-row">
+            <label class="field field-half">
+              <span class="field-label">分裂数量 <em id="splitHint">不含原始邮箱</em></span>
+              <div class="stepper">
+                <button type="button" class="step-btn" data-step="-1">−</button>
+                <input id="splitCount" type="number" min="0" max="50" value="5">
+                <button type="button" class="step-btn" data-step="1">+</button>
+              </div>
+            </label>
+            <label class="field field-half">
+              <span class="field-label">分裂后缀 <em>自动补随机数字</em></span>
+              <input id="splitSuffix" type="text" value="+wb" placeholder="+wb 或 .test{i}">
+            </label>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="includeOriginal">
+            <span>同时注册原始邮箱（本邮箱）</span>
+          </label>
+
+          <div class="preview-box">
+            <div class="preview-head">
+              <span class="preview-title">邮箱预览</span>
+              <button type="button" class="ghost-btn small" id="previewBtn">刷新预览</button>
+            </div>
+            <div class="email-preview" id="emailPreview">输入邮箱后显示预览</div>
+          </div>
+        </div>
+
+        <div id="phoneMode" hidden>
+          <label class="field">
+            <span class="field-label">手机号列表 <em>每行：手机号|取码地址</em></span>
+            <textarea id="phoneInput" rows="4" placeholder="91234567|http://sms99.xyz:9900/api/sms/getcode?phone=85291234567&amp;token=..."></textarea>
+            <span class="field-hint">国内版按手机号注册；`|` 后面为该号码专属取码地址。8 位香港号码会自动识别 +852。</span>
+          </label>
+          <div class="preview-box">
+            <div class="preview-head"><span class="preview-title">手机号预览</span></div>
+            <div class="email-preview" id="phonePreview">输入手机号后显示预览</div>
+          </div>
+        </div>
+
+        <div class="proxy-box">
+          <label class="check-row">
+            <input type="checkbox" id="proxyEnabled">
+            <span>使用住宅代理 <em>两种注册版本都生效</em></span>
+          </label>
+          <div class="proxy-fields" id="proxyFields">
+            <input id="proxyServer" type="text" placeholder="proxy.example.com:1111:用户名:密码" autocomplete="off">
+            <span class="field-hint">格式：host:port:username:password；默认 SOCKS5，带认证时自动使用同端口 HTTP 兼容模式。</span>
+            <div class="proxy-test-row">
+              <button type="button" class="ghost-btn" id="proxyTestBtn">测试代理</button>
+              <span class="proxy-status" id="proxyStatus">未测试</span>
+            </div>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="startBtn" type="submit">
+          <span class="btn-orb"></span>
+          <span>开始批量注册</span>
+          <span class="btn-arrow">↗</span>
+        </button>
+        <p class="form-hint">代理同时作用于浏览器与取码请求；海外版走 X OAuth，国内版走手机号协议链路。</p>
+      </form>
+
+      <div class="form-foot">
+        <div class="mini-stat"><span id="miniAccounts">0</span><small>已产出账号</small></div>
+        <div class="mini-divider"></div>
+        <div class="mini-stat"><span id="miniJobs">0</span><small>历史任务</small></div>
+      </div>
+    </section>
+
+    <section class="main-column">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon green">✓</div>
+          <div><div class="stat-value" id="statSuccess">0</div><div class="stat-label">成功账号</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon blue">◎</div>
+          <div><div class="stat-value" id="statRunning">0</div><div class="stat-label">运行中任务</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon amber">!</div>
+          <div><div class="stat-value" id="statFailed">0</div><div class="stat-label">失败记录</div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon purple">⌁</div>
+          <div><div class="stat-value" id="statTotal">0</div><div class="stat-label">全部账号</div></div>
+        </div>
+      </div>
+
+      <div class="panel jobs-panel">
+        <div class="panel-head compact">
+          <div>
+            <div class="eyebrow">PIPELINE</div>
+            <h2>任务进度</h2>
+          </div>
+          <button class="ghost-btn danger" id="stopBtn" type="button" hidden>停止当前任务</button>
+        </div>
+        <div id="jobsList" class="jobs-list">
+          <div class="empty-state">暂无任务，右侧填写信息开始。</div>
+        </div>
+        <div id="jobFailures" class="job-failures" hidden></div>
+      </div>
+
+      <div class="panel accounts-panel">
+        <div class="panel-head compact">
+          <div>
+            <div class="eyebrow">OUTPUT</div>
+            <h2>成功账号</h2>
+          </div>
+          <div class="table-tools">
+            <input id="accountSearch" type="text" placeholder="搜索邮箱 / UID / 昵称">
+            <button class="ghost-btn" id="refreshBtn" type="button">刷新</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="account-table">
+            <thead>
+              <tr>
+                <th>账号</th>
+                <th>密码</th>
+                <th>账号类型</th>
+                <th>UID</th>
+                <th>状态</th>
+                <th>插件凭据</th>
+                <th class="right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="accountsBody">
+              <tr><td colspan="7"><div class="empty-state">暂无成功账号</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel log-panel">
+        <div class="panel-head compact">
+          <div>
+            <div class="eyebrow">LIVE LOG</div>
+            <h2>运行日志</h2>
+          </div>
+          <div class="log-status" id="logStatus">IDLE</div>
+        </div>
+        <div class="log-console" id="logConsole">
+          <div class="log-line muted"><span class="log-ts">--:--:--</span><span>等待任务...</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

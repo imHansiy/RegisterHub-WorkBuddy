@@ -1,0 +1,21 @@
+[Unit]
+Description=RegisterHub WorkBuddy batch registration
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=registerhub
+Group=registerhub
+WorkingDirectory=/opt/RegisterHub
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONIOENCODING=utf-8
+# 先用 --count 1 验证首号，确认后再改为 --count 0 跑全量
+ExecStart=/opt/RegisterHub/.venv/bin/python main.py --run workbuddy --count 0
+StandardOutput=append:/var/log/registerhub/workbuddy.log
+StandardError=append:/var/log/registerhub/workbuddy.log
+TimeoutStartSec=3600
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

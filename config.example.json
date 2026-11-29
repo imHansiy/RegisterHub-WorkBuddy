@@ -1,0 +1,50 @@
+{
+  "email": null,
+  "password": null,
+  "browser": {
+    "headless": false,
+    "slow_mo": 50,
+    "timeout": 30000,
+    "enable_stealth": true,
+    "use_chrome_channel": true,
+    "proxy": null,
+    "cdp_endpoint": null
+  },
+  "output_dir": "./results",
+  "defaults": {
+    "country": "US",
+    "password_length": 14,
+    "use_disposable_mail": true
+  },
+  "workbuddy": {
+    "phones_file": "./phones.txt",
+    "ledger_dir": "./results/workbuddy",
+    "default_area_code": "+86",
+    "sms_api": {
+      "url": "http://SMS_HOST/api/getcode?phone={phone}",
+      "method": "GET",
+      "headers": {},
+      "json_path": "data.code",
+      "code_regex": "(?<!\\d)(\\d{6})(?!\\d)",
+      "interval": 3,
+      "timeout": 150,
+      "request_timeout": 15
+    },
+    "sms_timeout": 150,
+    "complete_region": true,
+    "captcha_mode": "browser",
+    "captcha_wait": 180,
+    "request_timeout": 30
+  },
+  "workbuddy_ai": {
+    "ledger_dir": "./results/workbuddy_ai",
+    "headless": false,
+    "proxy": {
+      "protocol": "socks5",
+      "host": "proxy.example.com",
+      "port": 1111,
+      "username": "",
+      "password": ""
+    }
+  }
+}

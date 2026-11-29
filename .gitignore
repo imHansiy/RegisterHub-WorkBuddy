@@ -1,0 +1,34 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# 运行产生的结果与凭据（绝对不能进版本库）
+results/
+accounts.txt
+failed.txt
+clean_keys.txt
+config.json
+.lock
+*.lock
+.env
+
+# 临时探针与逆向沙盒（防止污染代码库）
+scratch/
+/verify_*.py
+/test_*.py
+/probe_*.py
+/inspect_*.py
+
+# 虚拟环境与 IDE
+.venv/
+env/
+venv/
+.vscode/
+.idea/
+
+# 手机号池（含真实号码，不入库）
+phones.txt
+
+# 内部对话压缩上下文（含历史凭据，仅本地）
+DSH_CONVERSATION_COMPACT.md
