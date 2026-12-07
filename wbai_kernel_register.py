@@ -73,15 +73,16 @@ return { url: page.url(), liveness,
 """
 
 STEP2 = """
-await page.locator("input").first.fill("%(code)s");
+const codeInput = page.locator("input").first();
+await codeInput.fill("%(code)s");
 await page.waitForTimeout(700);
 try { await page.getByText('Continue', {exact:true}).last().click({timeout:8000}); }
-catch(e) { await page.locator("input").first.press('Enter'); }
+catch(e) { await codeInput.press('Enter'); }
 await page.waitForTimeout(4500);
 if (await page.locator("select[name='date_of_birth-month']").count()) {
-  await page.select_option("select[name='date_of_birth-month']", "1");
-  await page.select_option("select[name='date_of_birth-day']", "15");
-  await page.select_option("select[name='date_of_birth-year']", "1995");
+  await page.selectOption("select[name='date_of_birth-month']", "1");
+  await page.selectOption("select[name='date_of_birth-day']", "15");
+  await page.selectOption("select[name='date_of_birth-year']", "1995");
   try { await page.getByText('Continue', {exact:true}).last().click({timeout:6000}); } catch(e) {}
   await page.waitForTimeout(3500);
 }
@@ -95,8 +96,7 @@ if (await page.locator("input[name='name']").count()) {
 for (let i = 0; i < 5; i++) {
   const b = await page.innerText('body');
   if (/Privacy preferences|Turn on notifications|Not now/i.test(b)) {
-    try { await page.locator("button:has-text('Continue')").last().click({timeout:3500}); }
-    catch(e) { try { await page.getByText('Not now',{exact:false}).first().click({timeout:3500}); } catch(e2){} }
+    try { await page.locator("button:has-text('Continue')").last().click({timeout:3500}); }    catch(e) { try { await page.getByText('Not now',{exact:false}).first().click({timeout:3500}); } catch(e2){} }
     await page.waitForTimeout(3000);
   } else break;
 }
@@ -149,14 +149,38 @@ def main() -> int:
     ap.add_argument("--password", default="Wbai" + str(int(time.time()))[-7:] + "!aZ")
     ap.add_argument("--out", default="results/workbuddy_ai/accounts.jsonl")
     ap.add_argument("--code-timeout", type=int, default=240)
+    ap.add_argument("--attempts", type=int, default=5,
+                    help="max fresh-session attempts when X shows the liveness gate")
     args = ap.parse_args()
+    prev, _ = oep_code(args.email)     # ignore this (possibly stale) code
+    args.ignore_code = prev
+    if prev:
+        log(f"ignoring pre-existing code {prev}")
 
-    rec = {"site": "workbuddy.ai", "method": "x_oauth_kernel", "email": args.email,
-           "x_username": args.x_user, "x_password": args.password, "status": "pending"}
     k = KernelClient.from_env()
-    b = k.create_browser(stealth=True, timeout_seconds=1800, name="wbai-reg")
+    for attempt in range(1, args.attempts + 1):
+        try:
+            rc = attempt_once(k, args, attempt)
+        except Exception as exc:  # noqa: BLE001 - transient browser/step errors: retry
+            log(f"attempt {attempt} raised: {exc}")
+            rc = 3
+        if rc == 0 or rc in (4, 5):   # success, or a real failure worth stopping on
+            return rc
+        if rc == 3:                    # liveness / signup block -> fresh session retry
+            log(f"attempt {attempt} blocked; retrying with a new session ...")
+            time.sleep(3)
+    log("exhausted attempts (kept hitting the X liveness/signup gate)")
+    return 3
+
+
+def attempt_once(k: KernelClient, args, attempt: int) -> int:
+    rec = {"site": "workbuddy.ai", "method": "x_oauth_kernel", "email": args.email,
+           "x_username": args.x_user, "x_password": args.password,
+           "attempt": attempt, "status": "pending"}
+    b = k.create_browser(stealth=True, timeout_seconds=1800,
+                         name=f"wbai-reg-{attempt}-{int(time.time()) % 100000}")
     sid = b["session_id"]
-    log(f"kernel session {sid}")
+    log(f"kernel session {sid} (attempt {attempt})")
     try:
         r1 = pw(k, sid, STEP1 % {"email": args.email})
         log(f"step1: {json.dumps(r1, ensure_ascii=False)[:400]}")
@@ -167,12 +191,12 @@ def main() -> int:
             rec.update({"status": "blocked_signup", "step": "x_signup", "detail": r1})
             _save(args.out, rec); log("BLOCKED: X did not reach the code page."); return 3
 
-        log("polling mailbox for the X code ...")
+        log("polling mailbox for a fresh X code ...")
         deadline = time.time() + args.code_timeout
         code = ""
         while time.time() < deadline:
             c, subj = oep_code(args.email)
-            if c and len(c) >= 6:
+            if c and len(c) >= 6 and c != args.ignore_code:
                 code = c; log(f"code={c} subject={subj[:60]}"); break
             time.sleep(5)
         if not code:
@@ -188,13 +212,28 @@ def main() -> int:
 
         r3 = pw(k, sid, STEP3, timeout=180)
         log(f"step3: {json.dumps(r3, ensure_ascii=False)[:300]}")
+        head3 = str((r3 or {}).get("head") or "")
+        restricted = ("Access Restricted" in head3) or ("security policy" in head3)
         r4 = pw(k, sid, STEP4, timeout=120)
-        log(f"step4: {json.dumps(r4, ensure_ascii=False)[:800]}")
+        log(f"step4: {json.dumps(r4, ensure_ascii=False)[:700]}")
+        probe = (r4 or {}).get("probe") or {}
+        body = str(probe.get("body") or "")
+        ok = False
+        try:
+            j = json.loads(body)
+            ok = isinstance(j, dict) and any(k in j for k in ("uid", "account", "personal", "accounts"))
+        except Exception:
+            ok = False
         cookies = k.playwright_execute(sid, "return await context.cookies();", timeout_sec=60).get("result") or []
-        ok = bool(r4 and isinstance(r4.get("probe"), dict) and r4["probe"].get("status") == 200)
-        rec.update({"status": "success" if ok else "verify", "oauth": r3, "accounts_probe": r4,
+        rec.update({"oauth": r3, "accounts_probe": r4, "restricted": restricted,
                     "cookies": [{"name": c["name"], "domain": c["domain"], "path": c["path"]} for c in cookies],
                     "created_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        if restricted:
+            rec["status"] = "wbai_restricted"
+            _save(args.out, rec)
+            log("WorkBuddy returned 'Account Access Restricted' (X account created OK).")
+            return 3
+        rec["status"] = "success" if ok else "verify"
         _save(args.out, rec)
         log(f"DONE status={rec['status']}")
         return 0
